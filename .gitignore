@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+env/
+ENV/
+.venv
+
+# Output
+reports/
+loot/
+*.log
+*.html
+*.json
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Dist
+dist/
+*.zip
+*.tar.gz
+
+# Local
+.env
+.env.*
+*.bak

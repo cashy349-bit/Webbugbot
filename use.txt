@@ -1,0 +1,100 @@
+================================================
+  WEBBOT BY VENOM — USE GUIDE (FROM SCRATCH)
+================================================
+
+Assumes nothing is installed. Commands download everything needed.
+
+------------------------------------------------
+  TERMUX (Android)
+------------------------------------------------
+1. Open Termux
+2. Update packages:
+   pkg update && pkg upgrade -y
+3. Install Python and tools:
+   pkg install python git unzip -y
+4. Download and extract the zip (replace URL if you host it):
+   # If you have the zip already on device, skip to unzip
+   # Or use curl if you uploaded it somewhere:
+   # curl -L -o webbugbot.zip "YOUR_ZIP_LINK"
+   unzip "webbugbot by Venom.zip"
+   cd webbugbot_max
+5. Create virtual environment:
+   python -m venv venv
+   source venv/bin/activate
+6. Install dependencies:
+   pip install --upgrade pip
+   pip install -r requirements.txt
+7. Run:
+   python -m webbugbot.main --url https://target.tld --rps 10
+   # Or interactive:
+   python webbugbot.py
+
+------------------------------------------------
+  WINDOWS
+------------------------------------------------
+1. Install Python:
+   - Open PowerShell as admin
+   - winget install Python.Python.3.12
+   # Or download from https://www.python.org/downloads/ and check "Add to PATH"
+2. Open new PowerShell / CMD
+3. Download and extract:
+   # If zip is local:
+   Expand-Archive -Path "webbugbot by Venom.zip" -DestinationPath .
+   cd webbugbot_max
+4. Create virtual environment:
+   python -m venv venv
+   .\venv\Scripts\Activate.ps1
+   # If execution policy blocks: Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
+5. Install dependencies:
+   python -m pip install --upgrade pip
+   pip install -r requirements.txt
+6. Run:
+   python -m webbugbot.main --url https://target.tld --rps 20
+   # Or:
+   python webbugbot.py
+
+------------------------------------------------
+  MACBOOK
+------------------------------------------------
+1. Install Homebrew (if not present):
+   /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+2. Install Python:
+   brew install python
+3. Open Terminal
+4. Extract zip:
+   unzip "webbugbot by Venom.zip"
+   cd webbugbot_max
+5. Create virtual environment:
+   python3 -m venv venv
+   source venv/bin/activate
+6. Install dependencies:
+   pip install --upgrade pip
+   pip install -r requirements.txt
+7. Run:
+   python3 -m webbugbot.main --url https://target.tld --rps 20
+   # Interactive:
+   python3 webbugbot.py
+
+------------------------------------------------
+  COMMON RUN EXAMPLES (all platforms, after setup)
+------------------------------------------------
+# Basic
+python -m webbugbot.main --url https://target.tld
+
+# Multi-URL + wordlists + mutation + collab
+python -m webbugbot.main --url https://target.tld --urls urls.txt --wordlist wordlists/common.txt --param-wordlist wordlists/params.txt --mutate --collab https://oast.fun --rps 30
+
+# High severity only
+python -m webbugbot.main --url https://target.tld --min-severity high
+
+# Audit only
+python -m webbugbot.main --url https://target.tld --audit-only
+
+# Quiet
+python -m webbugbot.main --url https://target.tld --quiet
+
+Reports → reports/
+Loot → loot/
+
+Deactivate venv when done: deactivate
+================================================

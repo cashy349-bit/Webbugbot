@@ -1,0 +1,6 @@
+httpx>=0.25
+pyyaml>=6.0
+certifi>=2023.0
+# optional for full headless later
+# playwright
+# curl_cffi

@@ -1,0 +1,5 @@
+targets:
+  - "*"
+exclude: []
+rate_limit: 1000.0
+max_requests: 999999

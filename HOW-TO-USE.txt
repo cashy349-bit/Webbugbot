@@ -1,0 +1,309 @@
+================================================================
+  WEBRUGBOT — HOW TO USE
+  url-only web bug scanner · 415 named web bug classes
+================================================================
+
+
+----------------------------------------------------------------
+  SECTION 01 — FIRST RUN
+----------------------------------------------------------------
+
+  cd ~/projects/webbugbot
+  ./run.sh --url https://target.tld
+
+  That is the minimum command. It runs every registered
+  handler once against the url you supplied, discovers links
+  and forms from the page, then writes a JSON report and a
+  standalone HTML report into reports/.
+
+
+----------------------------------------------------------------
+  SECTION 02 — WHAT A RUN LOOKS LIKE
+----------------------------------------------------------------
+
+  webbugbot 1.0.0
+  classes registered: 415
+  handlers wired:     415
+
+  target: https://target.tld
+  discovery: 30 links  1 forms  0 scripts  [origin]
+
+  [01/41] injection.sqli (1,2,3,4...)
+  [02/41] injection.nosql_orm (7,8)
+  ...
+  [41/41] meta.redirects_meta (401,402,403,404...)
+
+  total 27   high:8  medium:19
+
+  [HIGH    ] #16  XSS Reflected
+             https://target.tld/search?query=%3Csvg%2Fonload%3Dalert%281%29%3E
+             raw script payload reflected from query
+
+  json: reports/target.tld-20260101-120000.json
+  html: reports/target.tld-20260101-120000.html
+  elapsed: 87.3s
+
+
+  discovery line tells you what the sweep has to chew on:
+
+      N links     <a href> found in served HTML
+      N forms     <form> with named inputs
+      N scripts   <script src> pulled and scanned
+      [origin]    edge not detected — request-layer checks apply
+      [edge: X]   CDN detected — request-layer checks suppressed
+
+
+----------------------------------------------------------------
+  SECTION 03 — FEEDING THE ACTIVE TIER
+----------------------------------------------------------------
+
+  The passive tier (headers, TLS, disclosure, cookies) fires
+  against any url. The active tier (SQLi, XSS, SSTI, SSRF, LFI,
+  redirect, logic) only fires when the sweep has parameters to
+  inject into. Parameters come from three sources:
+
+    a) the url you pass, after the "?"
+    b) <a href> links found in served HTML that contain "?"
+    c) robots.txt and sitemap.xml during prepare()
+
+  If discovery shows 0 links and 0 forms, the active tier has
+  nothing to point at — you will see only the passive findings.
+  That is not a bug. It means the target is a static page, a
+  single-page app, or an empty shell.
+
+  To feed the active tier, pick a url that has query params:
+
+      ./run.sh --url "https://target.tld/search?q=test&id=1"
+
+  Or point at a site that serves real links and forms in its
+  html (forums, shops, docs, wikis, CTF targets).
+
+
+----------------------------------------------------------------
+  SECTION 04 — SAFE TEST TARGETS
+----------------------------------------------------------------
+
+  These are public apps built to be tested. Use them to learn
+  what the sweep looks like on live traffic.
+
+      https://demo.testfire.net/search.jsp?query=test
+      https://public-firing-range.appspot.com
+      https://juice-sh.op
+      https://httpbin.org/anything?id=1&url=http://example.org
+
+  httpbin echoes everything by design — every finding is a true
+  observation, but a false negative for "does this app have a
+  bug". testfire is a real banking-demo app with real bugs.
+
+
+
+----------------------------------------------------------------
+  SECTION 05 — FILTERS
+----------------------------------------------------------------
+
+  --category      restrict to one or more category names
+  --only          restrict to specific class ids
+  --min-severity  floor for what reaches console and JSON
+  --quiet         drop INFO coverage markers from console only
+  --verbose       attach remediation text to console output
+
+  Categories (pass --category NAME, repeatable):
+
+      injection         1-52
+      access            53-69
+      authentication    70-105
+      session           106-114
+      client-side       115-133
+      headers           134-154
+      transport         155-165
+      request           166-183
+      file              184-200
+      logic             201-220
+      disclosure        221-259
+      infrastructure    260-284
+      api               285-307
+      deserialization   308-315
+      cryptography      316-325
+      dos               326-332
+      automation        333-340
+      privacy           341-352
+      config            353-372
+      storage           373-380
+      supply-chain      381-390
+      mobile            391-398
+      meta              399-415
+
+
+  Examples:
+
+      # only header posture, no active probing
+      ./run.sh --url https://target.tld --category headers --quiet
+
+      # only injection family
+      ./run.sh --url https://target.tld --category injection
+
+      # only XSS and clickjacking
+      ./run.sh --url https://target.tld --only 16,17,18,120 --verbose
+
+      # suppress info markers, keep everything medium+
+      ./run.sh --url https://target.tld --quiet --min-severity medium
+
+      # only show criticals
+      ./run.sh --url https://target.tld --min-severity critical
+
+
+----------------------------------------------------------------
+  SECTION 06 — AUTHENTICATED SCANS
+----------------------------------------------------------------
+
+  Pass cookies or headers to run the sweep as a logged-in user.
+  Session, CSRF, IDOR, and JWT checks need this to be useful.
+
+      ./run.sh --url https://target.tld \
+          --cookie "session=abc123" \
+          --cookie "csrftoken=xyz" \
+          --header "Authorization: Bearer eyJhbGc..." \
+          --header "X-API-Key: 1234"
+
+
+----------------------------------------------------------------
+  SECTION 07 — OUT-OF-BAND BLIND CHANNELS
+----------------------------------------------------------------
+
+  Classes 6, 21, 31, 34, 35, 38, 40, 43, 44 need a callback host
+  to detect blind injections. Supply one with --collab.
+
+      ./run.sh --url https://target.tld --collab your.oast.host
+
+  The sweep sends probes to "http://your.oast.host/..."
+  whenever a param looks like a URL. Correlate hits at your
+  collaborator (Burp Collaborator, interactsh, or your own
+  DNS logger). Findings remain "info" until you confirm hits.
+
+
+----------------------------------------------------------------
+  SECTION 08 — REQUESTS PER SECOND
+----------------------------------------------------------------
+
+  Default is 5 rps. On CDN-protected targets you will get 429s
+  above that. Keep it at 3-5 unless the target is yours.
+
+      ./run.sh --url https://target.tld --rps 3
+
+  Lower it further on fragile targets:
+
+      ./run.sh --url https://target.tld --rps 1
+
+
+----------------------------------------------------------------
+  SECTION 09 — OUTPUT
+----------------------------------------------------------------
+
+  Every run writes two files into reports/ :
+
+      <host>-<stamp>.json    structured findings, machine-readable
+      <host>-<stamp>.html    standalone report, open in any browser
+
+  The HTML report opens with file:// and is self-contained —
+  no external CSS, no external JS, no network calls.
+
+
+----------------------------------------------------------------
+  SECTION 10 — EDGE DETECTION
+----------------------------------------------------------------
+
+  If the target is behind a CDN, request-layer findings
+  (#169 splitting, #330 slowloris, #331 large payload) are
+  suppressed because the CDN terminates the socket, not the
+  origin. The discovery line shows the detected edge:
+
+      discovery: 30 links  1 forms  0 scripts  [edge: server:hcdn]
+
+  If you want those findings anyway, run against the origin IP
+  directly:
+
+      ./run.sh --url https://1.2.3.4 --header "Host: target.tld"
+
+
+----------------------------------------------------------------
+  SECTION 11 — READING A FINDING
+----------------------------------------------------------------
+
+  A finding has five parts:
+
+      [SEVERITY] #NN   Class Name
+                 url where it fired
+                 evidence — the observed signal
+                 (fix: remediation)   — only with --verbose
+
+  Severity levels, high to low:
+
+      CRITICAL   direct compromise surface (RCE, auth bypass)
+      HIGH       meaningful data or control exposure
+      MEDIUM     posture weakness or missing control
+      LOW        best-practice gap
+      INFO       coverage marker — "we looked, no signal yet"
+
+  INFO findings are not vulnerabilities. They mark classes
+  that require a live session, two accounts, a captured token,
+  or a specific attack surface you did not provide. They are
+  there so you know the class was tested.
+
+  Pass --quiet to keep them out of console. They stay in JSON.
+
+
+----------------------------------------------------------------
+  SECTION 12 — CONFIDENCE
+----------------------------------------------------------------
+
+  Every finding carries a confidence tag in the JSON:
+
+      firm        observed signal, reproducible
+      tentative   surface exists, exploitation not confirmed
+
+  Console hides confidence. JSON carries it under "confidence".
+
+
+----------------------------------------------------------------
+  SECTION 13 — COMMAND CHEAT SHEET
+----------------------------------------------------------------
+
+  # basic passive sweep
+  ./run.sh --url https://target.tld
+
+  # active sweep on a search endpoint
+  ./run.sh --url "https://target.tld/search?q=test" --quiet
+
+  # header posture only, no active probes
+  ./run.sh --url https://target.tld --category headers
+
+  # only high-severity, verbose, with remediation
+  ./run.sh --url https://target.tld --min-severity high --verbose
+
+  # authenticated
+  ./run.sh --url https://target.tld --cookie "session=abc"
+
+  # blind channels
+  ./run.sh --url https://target.tld --collab your.oast.host
+
+  # single class
+  ./run.sh --url https://target.tld --only 16 --verbose
+
+  # class range
+  ./run.sh --url https://target.tld --only 1,2,3,4,5,6 --verbose
+
+
+----------------------------------------------------------------
+  SECTION 14 — WHAT THE TOOL WILL NOT DO
+----------------------------------------------------------------
+
+  The tool scans. It does not exploit. Every active check sends
+  a probe, reads the response, compares against a baseline, and
+  records what it saw. It will not run commands, exfiltrate
+  data, or persist. If you want exploitation, that is a
+  different artifact and a different conversation.
+
+
+================================================================
+  END OF DOCUMENT
+================================================================
